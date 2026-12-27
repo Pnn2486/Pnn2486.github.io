@@ -1,10 +1,10 @@
 {
-  "name": "Study clock",
-  "short_name": "Study clock",
+  "name": "Study Clock",
+  "short_name": "Study Clock",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#0b0c10",
+  "theme_color": "#0b0c10",
   "icons": [
     {
       "src": "icon.png",
