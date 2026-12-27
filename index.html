@@ -664,6 +664,13 @@
   async function openPip(mode) {
     pipMode = mode;
     render();
+    // iPhone/iPad Home Screen web apps block PiP, so say so instead of failing silently
+    const canPip = pipVideo.webkitSupportsPresentationMode && pipVideo.webkitSupportsPresentationMode('picture-in-picture');
+    if (navigator.standalone === true && !canPip) {
+      statusLineEl.textContent = 'PiP does not work in Home Screen web app mode. Open this page in Safari to use it.';
+      statusLineEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
     try {
       if (!pipStreamInitialized && typeof pipCanvas.captureStream === 'function') {
         pipVideo.srcObject = pipCanvas.captureStream(2);
