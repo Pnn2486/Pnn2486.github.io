@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<style>body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}</style>
+<title>Study clock</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A full dark study clock with a large local time, a 2 hour countdown timer, a stopwatch with laps and a world clock. Timers keep their place after a reload on the same device.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;400;500;600&display=swap">
+<style>
+/* One column: local time on top, one tool at a time below. Dark only. */
+:root{color-scheme:dark;--bg:#000;--panel:#0d0f13;--line:#22262e;--fg:#eef1f6;--dim:#8a92a3;--accent:#8fb4ff;--on:#06101f;--warn:#ffb4a8;--font:"Inter Tight",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--fg)}
+body{font-family:var(--font);font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:0 auto;padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+header{text-align:center}
+#now{font-size:clamp(3.4rem,19vw,6.5rem);font-weight:200;line-height:1;letter-spacing:-.02em;white-space:nowrap}
+#date{color:var(--dim);margin-top:8px;font-size:1rem}
+button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:46px;padding:0 16px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:var(--panel);border-radius:16px}
+nav button{border:0;background:none;color:var(--dim);font-weight:500}
+nav button[aria-selected=true]{background:var(--line);color:var(--fg)}
+section{display:flex;flex-direction:column;gap:16px;align-items:center}
+.dial{position:relative;width:min(100%,340px);aspect-ratio:1}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dial circle{fill:none;stroke-width:3}
+.track{stroke:var(--line)}
+#arc{stroke:var(--accent);stroke-linecap:round}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.big{font-size:clamp(2.8rem,14vw,4rem);font-weight:200;line-height:1}
+#swtime{font-size:clamp(3rem,15vw,5rem);padding-block:24px}
+.sub{color:var(--dim);font-size:.9rem}
+.row{display:flex;gap:8px;width:100%;justify-content:center;flex-wrap:wrap}
+.row>button{flex:1;min-width:0}
+.presets button{padding:0 6px;color:var(--dim)}
+.presets button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600;min-height:54px}
+.row>.primary{flex:2}
+.done #arc,.done .track{stroke:var(--warn)}
+.done .big,.done .sub{color:var(--warn)}
+ul{list-style:none;margin:0;padding:0;width:100%}
+li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+li .name{flex:1;min-width:0}
+li .name b{display:block;font-weight:500}
+li .t{font-size:1.7rem;font-weight:200;white-space:nowrap}
+li button{min-height:36px;padding:0 12px;color:var(--dim)}
+select{width:100%}
+footer{display:flex;justify-content:center}
+footer button{color:var(--dim);background:none}
+</style>
+
+</head>
+<body>
+<main>
+  <header><div id="now">--:--:--</div><div id="date">&nbsp;</div></header>
+  <nav role="tablist">
+    <button role="tab" data-tab="timer" aria-selected="true">Timer</button>
+    <button role="tab" data-tab="sw" aria-selected="false">Stopwatch</button>
+    <button role="tab" data-tab="world" aria-selected="false">World</button>
+  </nav>
+
+  <section id="timer">
+    <div class="dial">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="47"/><circle id="arc" cx="50" cy="50" r="47" pathLength="100" stroke-dasharray="100"/></svg>
+      <div class="center"><div class="big" id="left">02:00:00</div><div class="sub" id="status" aria-live="polite">Ready</div></div>
+    </div>
+    <div class="row presets">
+      <button data-min="25">25 min</button><button data-min="50">50 min</button><button data-min="60">1 hour</button><button data-min="120">2 hours</button>
+    </div>
+    <div class="row"><button class="primary" id="tgo">Start</button><button id="treset">Reset</button></div>
+  </section>
+
+  <section id="sw" hidden>
+    <div class="big" id="swtime">00:00.00</div>
+    <div class="row"><button class="primary" id="sgo">Start</button><button id="slap">Lap</button><button id="sreset">Reset</button></div>
+    <ul id="laps"></ul>
+  </section>
+
+  <section id="world" hidden>
+    <ul id="cities"></ul>
+    <select id="add" aria-label="Add a city"></select>
+  </section>
+
+  <footer><button id="full">Full screen</button></footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('sc.' + k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem('sc.' + k, JSON.stringify(v)); } catch {} };
+const pad = n => String(n).padStart(2, '0');
+
+/* Timer: stores the end time, so it stays accurate after sleep or reload */
+let T = load('timer', { dur: 7200000, left: 7200000, end: null });
+let audio = null, lock = null;
+const remaining = () => T.end ? Math.max(0, T.end - Date.now()) : T.left;
+
+async function wake(on) {
+  try {
+    if (on && !lock && navigator.wakeLock) {
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', () => lock = null);
+    } else if (!on && lock) { await lock.release(); lock = null; }
+  } catch {}
+}
+const keepAwake = () => wake(!!(T.end || S.start));
+
+function beep() {
+  if (!audio) return;
+  for (let i = 0; i < 6; i++) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .45;
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(.4, t + .02);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .3);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + .32);
+  }
+}
+function unlockAudio() {
+  try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+}
+
+function drawTimer() {
+  if (T.end && Date.now() >= T.end) { T.end = null; T.left = 0; save('timer', T); beep(); keepAwake(); }
+  const ms = remaining(), s = Math.ceil(ms / 1000);
+  $('left').textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  $('arc').style.strokeDashoffset = 100 - (ms / T.dur) * 100;
+  $('arc').style.visibility = ms ? 'visible' : 'hidden';
+  $('timer').classList.toggle('done', ms === 0);
+  $('status').textContent = ms === 0 ? "Time's up"
+    : T.end ? 'Ends at ' + new Date(T.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : ms < T.dur ? 'Paused' : 'Ready';
+  $('tgo').textContent = T.end ? 'Pause' : ms === 0 ? 'Restart' : ms < T.dur ? 'Resume' : 'Start';
+  document.querySelectorAll('[data-min]').forEach(b => b.setAttribute('aria-pressed', b.dataset.min * 60000 === T.dur));
+}
+$('tgo').onclick = () => {
+  unlockAudio();
+  if (T.end) { T.left = remaining(); T.end = null; }
+  else { if (!T.left) T.left = T.dur; T.end = Date.now() + T.left; }
+  save('timer', T); keepAwake(); drawTimer();
+};
+function setTimer(dur) { T = { dur, left: dur, end: null }; save('timer', T); keepAwake(); drawTimer(); }
+$('treset').onclick = () => setTimer(T.dur);
+document.querySelectorAll('[data-min]').forEach(b => b.onclick = () => {
+  // a running or paused session needs a second tap, so it is not lost by accident
+  const busy = T.left > 0 && (T.end || T.left < T.dur);
+  if (busy && !b.dataset.armed) {
+    const label = b.textContent; b.dataset.armed = 1; b.textContent = 'Replace?';
+    setTimeout(() => { delete b.dataset.armed; b.textContent = label; }, 2500);
+    return;
+  }
+  setTimer(b.dataset.min * 60000);
+});
+
+/* Stopwatch */
+let S = load('sw', { acc: 0, start: null, laps: [] });
+const elapsed = () => S.acc + (S.start ? Date.now() - S.start : 0);
+const fmt = ms => {
+  const c = Math.floor(ms / 10), s = Math.floor(c / 100), h = Math.floor(s / 3600);
+  return (h ? h + ':' : '') + `${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}.${pad(c % 100)}`;
+};
+function drawSW() {
+  $('swtime').textContent = fmt(elapsed());
+  $('sgo').textContent = S.start ? 'Pause' : S.acc ? 'Resume' : 'Start';
+  $('slap').disabled = !S.start;
+}
+function drawLaps() {
+  $('laps').innerHTML = S.laps.map((t, i) =>
+    `<li><span class="name">Lap ${i + 1}</span><span class="sub">+${fmt(t - (S.laps[i - 1] || 0))}</span><span>${fmt(t)}</span></li>`).reverse().join('');
+}
+$('sgo').onclick = () => {
+  if (S.start) { S.acc = elapsed(); S.start = null; } else S.start = Date.now();
+  save('sw', S); keepAwake(); drawSW();
+};
+$('slap').onclick = () => { S.laps.push(elapsed()); save('sw', S); drawLaps(); };
+$('sreset').onclick = () => { S = { acc: 0, start: null, laps: [] }; save('sw', S); keepAwake(); drawSW(); drawLaps(); };
+
+/* World clock */
+let cities = load('cities', ['Europe/London', 'America/New_York', 'America/Los_Angeles', 'Asia/Tokyo', 'Australia/Sydney']);
+const cityName = z => z.split('/').pop().replace(/_/g, ' ');
+function wall(zone, now) {
+  const p = {};
+  new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+    .formatToParts(now).forEach(x => p[x.type] = +x.value);
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute);
+}
+function drawWorld() {
+  const now = new Date();
+  const here = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes());
+  $('cities').replaceChildren(...cities.map(z => {
+    const w = wall(z, now), d = new Date(w);
+    const diff = (w - here) / 3600000;
+    const days = Math.floor(w / 86400000) - Math.floor(here / 86400000);
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="name"><b></b><span class="sub">${days > 0 ? 'Tomorrow' : days < 0 ? 'Yesterday' : 'Today'}, ${diff === 0 ? 'same time' : (diff > 0 ? '+' : '') + diff + 'h'}</span></span><span class="t">${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}</span><button>✕</button>`;
+    li.querySelector('b').textContent = cityName(z);
+    const x = li.querySelector('button');
+    x.setAttribute('aria-label', 'Remove ' + cityName(z));
+    x.onclick = () => { cities = cities.filter(c => c !== z); save('cities', cities); drawWorld(); };
+    return li;
+  }));
+}
+const zones = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : ['Asia/Ho_Chi_Minh', 'Asia/Singapore', 'Asia/Seoul', 'Asia/Dubai', 'Europe/Paris', 'Europe/London', 'America/New_York', 'America/Chicago'];
+$('add').add(new Option('Add a city…', ''));
+zones.forEach(z => $('add').add(new Option(z.replace(/_/g, ' '), z)));
+$('add').onchange = e => {
+  const z = e.target.value; e.target.value = '';
+  if (z && !cities.includes(z)) { cities.push(z); save('cities', cities); drawWorld(); }
+};
+
+/* Tabs, full screen, ticking */
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x => {
+    x.setAttribute('aria-selected', x === b);
+    $(x.dataset.tab).hidden = x !== b;
+  });
+});
+const root = document.documentElement;
+if (!root.requestFullscreen) $('full').hidden = true;
+$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(() => {});
+
+let lastMinute = -1;
+function tick() {
+  const now = new Date();
+  $('now').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  $('date').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  drawTimer();
+  if (now.getMinutes() !== lastMinute) { lastMinute = now.getMinutes(); drawWorld(); }
+}
+tick(); drawSW(); drawLaps(); keepAwake();
+setInterval(tick, 250);
+setInterval(() => { if (S.start) drawSW(); }, 40);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); keepAwake(); } });
+</script>
+</body>
+</html>
