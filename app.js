@@ -180,7 +180,8 @@ const clockParts = (date, timeZone) => {
   return { time: ['hour', 'minute', 'second'].map(get).filter(Boolean).join(':'), period: get('dayPeriod')?.toUpperCase() ?? '' };
 };
 const longDate = d => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-const endsAt = t => 'Ends at ' + clockParts(t.end).time;
+const shortTime = at => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: S.hour12 ? 'h12' : 'h23' });
+const endsAt = t => 'Ends at ' + shortTime(t.end);
 
 // What each view shows as { label, time, sub, progress }. Used by the screen, PiP and mini clock.
 const READOUT = {
@@ -215,6 +216,19 @@ function bigTime(text) {
 }
 const bar = fraction => el('div', { className: 'bar' }, el('b', { style: `width:${Math.min(1, fraction) * 100}%` }));
 const list = rows => el('ul', { className: 'list' }, rows);
+
+const BELL = '<svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2Zm7-6v-5a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg>';
+function dial(timer, r) {
+  const remaining = left(timer);
+  const ring = el('div', { className: 'dial' + (timer.end ? ' running' : '') });
+  ring.innerHTML = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/>${remaining ? `<circle class="arc" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 - Math.min(1, r.progress) * 100}"/>` : ''}</svg>`;
+  const end = el('div', { className: 'end' });
+  end.innerHTML = remaining ? BELL : '';
+  end.append(remaining ? shortTime(timer.end ?? Date.now() + remaining) : "Time's up");
+  const size = Math.min(1, S.scale) * 125 / Math.max(r.time.length, 5);
+  ring.append(el('div', { className: 'face' }, el('div', { className: 'time', style: `font-size:${size}cqw` }, r.time), end));
+  return ring;
+}
 
 function analog() {
   const now = new Date();
@@ -260,6 +274,7 @@ function readout() {
   const extra = view === 'stopwatch' && T.stopwatch.laps.length
     ? [list(T.stopwatch.laps.map((t, i) => el('li', {}, `Lap ${i + 1}`, el('span', { className: 'sub' }, '+' + hms(t - (T.stopwatch.laps[i - 1] ?? 0))), el('span', {}, hms(t)))).reverse())]
     : [];
+  if (view === 'countdown' || view === 'pomodoro') return [el('div', { className: 'label' }, r.label), dial(T[view], r)];
   return [el('div', { className: 'label' }, r.label), bigTime(r.time), r.progress === undefined ? [] : bar(r.progress), el('div', { className: 'sub' }, r.sub ?? ''), extra].flat();
 }
 

@@ -39,6 +39,15 @@ i { font-style: normal; }
 .bar { width: min(80vw, 700px); height: calc(var(--ring) * 1px + 2px); flex: none; background: var(--card); border-radius: var(--radius); overflow: hidden; }
 .bar b { display: block; height: 100%; background: var(--accent); }
 
+.dial { position: relative; width: min(90vw, 58vh); aspect-ratio: 1; flex: none; container-type: inline-size; }
+.dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.dial circle { fill: none; stroke: var(--card); stroke-width: calc(var(--ring) * .5 + 1); }
+.dial .arc { stroke: var(--accent); stroke-linecap: round; }
+.face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqw; }
+.end { display: flex; align-items: center; gap: 1.5cqw; color: var(--sub); font-size: 6cqw; opacity: .55; }
+.running .end { opacity: 1; }
+.end svg { width: 1em; height: 1em; fill: currentColor; transform: none; }
+
 svg.analog { width: min(90vw, 62vh); flex: none; }
 .analog circle { fill: none; stroke: var(--card); stroke-width: var(--ring); }
 .analog line { stroke: var(--text); stroke-linecap: round; }
