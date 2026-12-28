@@ -32,10 +32,25 @@ const THEMES = {
   lava:      ['#140806', '#24100c', '#ffe9df', '#a06a5c', '#ff5a2c'],
   paper:     ['#f4f4f1', '#e6e6e1', '#1d1d1f', '#6b6b70', '#2457d6'],
 };
+const FONTS = {
+  'SF Pro':         ['-apple-system, BlinkMacSystemFont, "Inter"', .62],
+  'SF Rounded':     ['ui-rounded, "Nunito"', .62],
+  'New York':       ['ui-serif, "New York", Georgia', .62],
+  'Space Grotesk':  ['"Space Grotesk"', .65],
+  'Rustic':         ['"IM Fell English"', .62],
+  'Vintage':        ['"Playfair Display"', .65],
+  'Western':        ['"Rye"', .8],
+  'Typewriter':     ['"Special Elite"', .65],
+  'Futuristic':     ['"Orbitron"', .8],
+  'JetBrains Mono': ['"JetBrains Mono", monospace', .62],
+  'Fira Code':      ['"Fira Code", monospace', .62],
+  'Pixel':          ['"VT323", monospace', .55],
+};
+const typeface = () => FONTS[S.typeface] ?? FONTS['SF Pro'];
 const COLOURS = ['bg', 'card', 'text', 'sub', 'accent'];
 const DEFAULTS = {
   ...Object.fromEntries(COLOURS.map((k, i) => [k, THEMES.original[i]])),
-  font: 'JetBrains Mono', weight: '700', scale: 1, spacing: 0, radius: 14, glow: 0, ring: 4,
+  typeface: 'SF Pro', weight: '700', scale: 1, spacing: 0, radius: 14, glow: 0, ring: 4,
   background: 'gradient', seconds: true, hour12: false, blink: false, titleTime: true, awake: true,
   sound: 'chime', volume: 0.5, focusMin: 25, breakMin: 5, longMin: 15, css: '',
 };
@@ -43,7 +58,6 @@ const DEFAULTS = {
 const FIELDS = {
   Colours: COLOURS.map(k => [k, { bg: 'Background', card: 'Buttons', text: 'Text', sub: 'Secondary', accent: 'Accent' }[k], 'color']),
   Type: [
-    ['font', 'Font', 'select', ['JetBrains Mono', 'Roboto Mono', 'Fira Code', 'IBM Plex Mono', 'Space Mono', 'Inter', 'Orbitron', 'VT323', 'ui-rounded', 'serif']],
     ['weight', 'Weight', 'select', ['200', '400', '700']],
     ['scale', 'Clock size', 'range', [0.4, 1.4, 0.05]],
     ['spacing', 'Letter spacing', 'range', [-0.08, 0.2, 0.01]],
@@ -71,8 +85,7 @@ let S = clean(read('sc.settings'));
 function applySettings() {
   const root = document.documentElement.style;
   [...COLOURS, 'weight', 'scale'].forEach(k => root.setProperty('--' + k, S[k]));
-  root.setProperty('--font', `"${S.font}"`);
-  if (['ui-rounded', 'serif'].includes(S.font)) root.setProperty('--font', S.font);
+  root.setProperty('--font', typeface()[0]);
   root.setProperty('--spacing', S.spacing + 'em');
   root.setProperty('--radius', S.radius + 'px');
   root.setProperty('--glow', S.glow + 'px');
@@ -83,10 +96,11 @@ function applySettings() {
   $('meta[name=theme-color]').content = S.bg;
   write('sc.settings', S);
 }
-function set(changes) {
+function set(changes, redraw = true) {
   Object.assign(S, changes);
   if (!T.pomodoro.end && ['focusMin', 'breakMin', 'longMin'].some(k => k in changes)) { setPhase(T.pomodoro.phase); save(); }
   applySettings(); render(true); keepAwake();
+  if (view === 'settings' && redraw) showSettings();
 }
 const useTheme = name => set(Object.fromEntries(COLOURS.map((k, i) => [k, THEMES[name][i]])));
 
@@ -204,13 +218,13 @@ const READOUT = {
 };
 
 /* ---------- Views ---------- */
-const VIEWS = { clock: 'Clock', analog: 'Analog', binary: 'Binary', countdown: 'Countdown', stopwatch: 'Stopwatch', pomodoro: 'Pomodoro', world: 'World', day: 'Day', stats: 'Stats' };
+const VIEWS = { clock: 'Clock', analog: 'Analog', binary: 'Binary', countdown: 'Countdown', stopwatch: 'Stopwatch', pomodoro: 'Pomodoro', world: 'World', day: 'Day', stats: 'Stats', settings: 'Settings' };
 let view = 'clock';
 let cities = read('sc.cities', ['Asia/Ho_Chi_Minh', 'Europe/London', 'America/New_York', 'Asia/Tokyo']);
 
 // Big digits that always fit the screen
 function bigTime(text) {
-  const width = Math.max(text.length, 5) * (0.62 + S.spacing);
+  const width = Math.max(text.length, 5) * (typeface()[1] + S.spacing);
   return el('div', { className: 'time' + (S.blink ? ' blink' : ''), style: `font-size:calc(var(--scale) * min(${92 / width}vw, 40vh))` },
     text.split(':').flatMap((part, i) => i ? [el('i', {}, ':'), part] : [part]));
 }
@@ -225,7 +239,7 @@ function dial(timer, r) {
   const end = el('div', { className: 'end' });
   end.innerHTML = remaining ? BELL : '';
   end.append(remaining ? shortTime(timer.end ?? Date.now() + remaining) : "Time's up");
-  const size = Math.min(1, S.scale) * 125 / Math.max(r.time.length, 5);
+  const size = Math.min(1, S.scale) * 78 / typeface()[1] / Math.max(r.time.length, 5);
   ring.append(el('div', { className: 'face' }, el('div', { className: 'time', style: `font-size:${size}cqw` }, r.time), end));
   return ring;
 }
@@ -299,6 +313,7 @@ const RESET = {
 
 function controls() {
   const items = [];
+  if (view === 'settings') return [button('Commands', openCommands)];
   if (START[view]) {
     const active = view === 'stopwatch' ? T.stopwatch.start : T[view].end;
     items.push(button(active ? 'Pause' : 'Start', act(START[view]), 'main'), button('Reset', act(RESET[view])));
@@ -323,7 +338,7 @@ function controls() {
       menu('Remove a city…', cities, z => { cities = cities.filter(c => c !== z); }));
   }
   if (view === 'stats') items.push(button('Clear history', () => confirm('Delete study history?') && act(() => T.log = {})()));
-  items.push(button('Full screen', fullScreen), button('PiP', openPip), button('Mini', toggleFloat), button('Customise', openSettings), button('Commands', openCommands));
+  items.push(button('Full screen', fullScreen), button('PiP', openPip), button('Mini', toggleFloat), button('Commands', openCommands));
   return items;
 }
 
@@ -332,7 +347,7 @@ let lastControls = '';
 function render(force) {
   checkFinished();
   const special = { analog, binary, world, stats }[view];
-  $('#stage').replaceChildren(...(special ?? readout)());
+  if (view !== 'settings') $('#stage').replaceChildren(...(special ?? readout)());
 
   // Rebuild buttons only when they change, so typing in inputs is not interrupted
   const state = [view, !!T.countdown.end, !!T.pomodoro.end, !!T.stopwatch.start].join();
@@ -353,6 +368,7 @@ function go(name) {
   $('#nav').replaceChildren(...Object.entries(VIEWS).map(([id, title]) => button(title, () => go(id), id === view ? 'on' : '')),
     button('Zen', () => setTimeout(() => document.body.classList.add('zen'))));
   render(true);
+  if (view === 'settings') showSettings();
 }
 
 /* ---------- Full screen, PiP, floating mini clock ---------- */
@@ -371,9 +387,9 @@ function drawPip(r) {
   if (!pipOn) return;
   ctx.fillStyle = S.bg; ctx.fillRect(0, 0, 960, 420);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = S.sub; ctx.font = `700 42px "${S.font}", monospace`;
+  ctx.fillStyle = S.sub; ctx.font = `700 42px ${typeface()[0]}, sans-serif`;
   ctx.fillText(r.label, 480, 100, 900);
-  ctx.fillStyle = S.accent; ctx.font = `700 160px "${S.font}", monospace`;
+  ctx.fillStyle = S.accent; ctx.font = `700 160px ${typeface()[0]}, sans-serif`;
   ctx.fillText(r.time, 480, 260, 900);
 }
 async function openPip() {
@@ -422,30 +438,37 @@ function field([key, label, type, options]) {
   const input = type === 'select' ? el('select', {}, options.map(o => new Option(o, o))) : el('input', { type });
   if (type === 'range') [input.min, input.max, input.step] = options;
   if (type === 'checkbox') input.checked = S[key]; else input.value = S[key];
-  input.oninput = () => set({ [key]: type === 'checkbox' ? input.checked : typeof DEFAULTS[key] === 'number' ? +input.value : input.value });
+  input.oninput = () => set({ [key]: type === 'checkbox' ? input.checked : typeof DEFAULTS[key] === 'number' ? +input.value : input.value }, false);
   return el('label', {}, label, input);
 }
-function openSettings() {
-  const css = el('textarea', { rows: 4, value: S.css, placeholder: '.time { color: hotpink; }', oninput: e => set({ css: e.target.value }) });
+function fontPicker() {
+  return el('div', { className: 'chips fonts' }, Object.entries(FONTS).map(([name, [family]]) => {
+    const choice = button('', () => set({ typeface: name }), name === S.typeface ? 'on' : '');
+    choice.style.fontFamily = family;
+    choice.append(el('strong', {}, '12:34'), el('span', {}, name));
+    return choice;
+  }));
+}
+function showSettings() {
+  const css = el('textarea', { rows: 4, value: S.css, placeholder: '.time { color: hotpink; }', onchange: e => set({ css: e.target.value }, false) });
   const data = el('textarea', { rows: 3, placeholder: 'Settings text for export or import' });
   const load = () => {
-    try { set(clean(JSON.parse(data.value))); openSettings(); }
+    try { set(clean(JSON.parse(data.value))); }
     catch { data.value = 'That is not valid settings text.'; }
   };
-  const top = $('#panel').scrollTop;
-  showPanel(
+  const top = $('#stage').scrollTop;
+  $('#stage').replaceChildren(el('div', { className: 'settings' },
+    el('h2', {}, 'Font'), fontPicker(),
     el('h2', {}, 'Themes'),
-    el('div', { className: 'chips' }, Object.keys(THEMES).map(name => button(name, () => { useTheme(name); openSettings(); })),
-      button('random', () => { randomTheme(); openSettings(); })),
-    ...Object.entries(FIELDS).flatMap(([title, fields]) => [el('h2', {}, title), ...fields.map(field)]),
+    el('div', { className: 'chips' }, Object.keys(THEMES).map(name => button(name, () => useTheme(name))), button('random', randomTheme)),
+    Object.entries(FIELDS).flatMap(([title, fields]) => [el('h2', {}, title), ...fields.map(field)]),
     el('h2', {}, 'Custom CSS'), css,
     el('h2', {}, 'Export and import'), data,
     el('div', { className: 'chips' },
       button('Export', () => { data.value = JSON.stringify(S); data.select(); navigator.clipboard?.writeText(data.value).catch(() => {}); }),
-      button('Import', load), button('Test alarm', alarm),
-      button('Reset look', () => { set({ ...DEFAULTS }); openSettings(); })),
-  );
-  $('#panel').scrollTop = top;
+      button('Import', load), button('Test alarm', () => { unlockAudio(); alarm(); }),
+      button('Reset look', () => set({ ...DEFAULTS })))));
+  $('#stage').scrollTop = top;
 }
 function randomTheme() {
   const hue = Math.random() * 360;
@@ -459,10 +482,10 @@ function openCommands() {
   const commands = [
     ...Object.entries(VIEWS).map(([id, title]) => ['Go to ' + title, () => go(id)]),
     ...Object.keys(THEMES).map(name => ['Theme: ' + name, () => useTheme(name)]),
-    ...FIELDS.Type[0][3].map(font => ['Font: ' + font, () => set({ font })]),
+    ...Object.keys(FONTS).map(name => ['Font: ' + name, () => set({ typeface: name })]),
     ['Theme: random', randomTheme], ['Toggle seconds', () => set({ seconds: !S.seconds })],
     ['Toggle 12 hour clock', () => set({ hour12: !S.hour12 })], ['Zen mode', () => document.body.classList.add('zen')],
-    ['Full screen', fullScreen], ['Mini clock', toggleFloat], ['Customise', openSettings],
+    ['Full screen', fullScreen], ['Mini clock', toggleFloat],
   ];
   const results = el('div', { className: 'chips' });
   const run = fn => { $('#panel').close(); fn(); };

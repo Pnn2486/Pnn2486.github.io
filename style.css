@@ -2,14 +2,14 @@
 :root {
   color-scheme: dark; accent-color: var(--accent);
   --bg: #0b0c10; --card: #15171e; --text: #f5f6fa; --sub: #8e93a4; --accent: #0a84ff;
-  --font: monospace; --weight: 700; --scale: 1; --spacing: 0em; --radius: 14px; --glow: 0px; --ring: 4;
+  --font: -apple-system; --weight: 700; --scale: 1; --spacing: 0em; --radius: 14px; --glow: 0px; --ring: 4;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
 html { background: var(--bg); height: 100%; }
 body {
   height: 100%; height: 100dvh; display: flex; flex-direction: column;
-  color: var(--text); font-family: var(--font), ui-monospace, monospace; font-variant-numeric: tabular-nums;
+  color: var(--text); font-family: var(--font), sans-serif; font-variant-numeric: tabular-nums;
   background: var(--bg) center / cover;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
@@ -76,12 +76,17 @@ body.zen nav, body.zen footer { display: none; }
 
 dialog { margin: auto; width: min(94vw, 560px); max-height: 85dvh; padding: 18px; background: var(--bg); color: var(--text); border: 1px solid var(--card); border-radius: var(--radius); }
 dialog::backdrop { background: #000a; }
-dialog h2 { font-size: 16px; color: var(--accent); margin: 18px 0 8px; }
-dialog label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; color: var(--sub); font-size: 14px; }
-dialog label > :last-child { width: 55%; }
-dialog input[type=checkbox] { width: auto !important; accent-color: var(--accent); }
-dialog input[type=color] { height: 40px; padding: 4px; }
-dialog textarea, dialog .wide { width: 100%; }
+:is(dialog, .settings) h2 { font-size: 16px; color: var(--accent); margin: 18px 0 8px; }
+:is(dialog, .settings) label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; color: var(--sub); font-size: 14px; }
+:is(dialog, .settings) label > :last-child { width: 55%; }
+:is(dialog, .settings) input[type=checkbox] { width: auto !important; accent-color: var(--accent); }
+:is(dialog, .settings) input[type=color] { height: 40px; padding: 4px; }
+:is(dialog, .settings) textarea, :is(dialog, .settings) .wide { width: 100%; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
 #pipCanvas, #pipVideo { position: fixed; left: -9999px; width: 1px; height: 1px; opacity: .001; }
+.settings { width: min(100%, 560px); text-align: left; }
+.settings h2 { font-size: 16px; color: var(--accent); margin: 22px 0 8px; }
+.fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.fonts button { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fonts strong { font-size: 32px; font-weight: 400; }
